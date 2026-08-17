@@ -37,89 +37,105 @@ export default function GestioneClienti() {
     fetchClienti();
   }, []);
 
-  // Filtra i clienti in base alla barra di ricerca (per nome o telefono)
-  const clientiFiltrati = clienti.filter(
-    (cliente) =>
-      cliente.nome_completo.toLowerCase().includes(ricerca.toLowerCase()) ||
-      cliente.telefono.includes(ricerca)
-  );
+  // ==========================================
+  // FIX CRITICO: Ricerca Sicura Anti-Crash
+  // ==========================================
+  const clientiFiltrati = clienti.filter((cliente) => {
+    // Salvagente 1: Se il nome è null, usa una stringa vuota ""
+    const nomeSicuro = cliente.nome_completo || "";
+    // Salvagente 2: Se il telefono è null, usa una stringa vuota ""
+    const telefonoSicuro = cliente.telefono || "";
+    const termineRicerca = ricerca.toLowerCase();
+
+    return (
+      nomeSicuro.toLowerCase().includes(termineRicerca) ||
+      telefonoSicuro.includes(termineRicerca)
+    );
+  });
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-800">Gestione Clienti</h1>
-          <p className="text-gray-500 mt-1">
-            Hai <span className="font-bold text-[#F17329]">{clienti.length}</span> clienti registrati.
+          <h1 className="text-3xl font-black text-gray-800 tracking-tight">Gestione <span className="text-[#0F5C35]">Clienti</span></h1>
+          <p className="text-gray-500 mt-1 font-medium text-sm">
+            Hai <span className="font-bold text-[#F17329] text-base">{clienti.length}</span> clienti registrati nel database.
           </p>
         </div>
         
-        {/* Barra di ricerca */}
-        <div className="w-full md:w-72">
+        {/* Barra di ricerca aggiornata con lo stile SenzaGLÙ */}
+        <div className="w-full md:w-80">
           <input
             type="text"
-            placeholder="🔍 Cerca nome o telefono..."
+            placeholder="🔍 Cerca per nome o telefono..."
             value={ricerca}
             onChange={(e) => setRicerca(e.target.value)}
-            className="w-full p-3 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500 shadow-sm"
+            className="w-full p-3 border-2 border-gray-100 rounded-xl outline-none focus:border-[#F17329] bg-white transition shadow-sm font-bold"
           />
         </div>
       </div>
 
       {loading ? (
-        <p className="text-gray-500 text-lg">Caricamento rubrica in corso...</p>
+        <div className="flex justify-center py-20">
+          <p className="text-[#0F5C35] font-black animate-pulse text-lg tracking-widest uppercase">Caricamento rubrica...</p>
+        </div>
       ) : clienti.length === 0 ? (
-        <div className="bg-white p-8 rounded-xl shadow-sm border text-center">
-          <p className="text-xl text-gray-500">Nessun cliente registrato al momento.</p>
+        <div className="bg-white p-8 rounded-2xl shadow-md border-t-8 border-[#FDBE15] text-center">
+          <p className="text-xl font-bold text-gray-400">Nessun cliente registrato al momento.</p>
         </div>
       ) : (
-        <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
-          {/* Intestazione Tabella (Visibile su schermi grandi) */}
-          <div className="hidden md:grid grid-cols-4 bg-gray-50 p-4 border-b text-sm font-bold text-gray-600">
+        <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden border-t-8 border-[#0F5C35]">
+          {/* Intestazione Tabella */}
+          <div className="hidden md:grid grid-cols-4 bg-orange-50/50 p-4 border-b-2 border-orange-100 text-xs font-black tracking-widest text-[#F17329] uppercase">
             <div className="col-span-2">Cliente</div>
             <div>Telefono</div>
-            <div className="text-center">Ordini Effettuati</div>
+            <div className="text-center">Ordini Totali</div>
           </div>
 
           {/* Lista Clienti */}
-          <div className="divide-y">
-            {clientiFiltrati.map((cliente) => (
-              <div key={cliente.id} className="grid grid-cols-1 md:grid-cols-4 p-4 items-center gap-4 hover:bg-gray-50 transition">
-                
-                {/* Nome e Badge (se è un cliente fedele) */}
-                <div className="col-span-2 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-[#0F5C35] flex items-center justify-center text-[#F17329] font-bold uppercase">
-                    {cliente.nome_completo.charAt(0)}
+          <div className="divide-y divide-gray-100">
+            {clientiFiltrati.map((cliente) => {
+              // Estrai l'iniziale in modo sicuro per evitare crash sui badge
+              const iniziale = cliente.nome_completo ? cliente.nome_completo.charAt(0).toUpperCase() : "?";
+
+              return (
+                <div key={cliente.id} className="grid grid-cols-1 md:grid-cols-4 p-4 items-center gap-4 hover:bg-orange-50/30 transition">
+                  
+                  {/* Nome e Badge */}
+                  <div className="col-span-2 flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-full bg-[#0F5C35] flex items-center justify-center text-[#FDBE15] font-black text-xl shadow-inner flex-shrink-0">
+                      {iniziale}
+                    </div>
+                    <div>
+                      <p className="font-black text-gray-800 text-lg uppercase tracking-tight">{cliente.nome_completo || "SCONOSCIUTO"}</p>
+                      {cliente.ordini_totali >= 5 && (
+                        <span className="text-[10px] bg-[#FDBE15]/20 text-[#d96521] font-black px-2 py-0.5 rounded uppercase tracking-widest border border-[#FDBE15]/50">
+                          ⭐ Cliente Fedele
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <p className="font-bold text-gray-800 text-lg">{cliente.nome_completo}</p>
-                    {cliente.ordini_totali >= 5 && (
-                      <span className="text-xs bg-yellow-100 text-yellow-800 font-bold px-2 py-1 rounded-full">
-                        ⭐ Cliente Fedele
-                      </span>
-                    )}
+
+                  {/* Telefono */}
+                  <div className="text-gray-500 font-bold text-sm">
+                    {cliente.telefono || <span className="italic text-gray-300">Nessun numero</span>}
                   </div>
-                </div>
 
-                {/* Telefono */}
-                <div className="text-gray-600 font-medium">
-                  {cliente.telefono}
-                </div>
+                  {/* Contatore Ordini */}
+                  <div className="md:text-center flex justify-between md:block items-center">
+                    <span className="md:hidden text-[10px] uppercase font-black text-gray-400">Ordini Totali:</span>
+                    <span className="inline-flex items-center justify-center min-w-[2.5rem] px-3 h-8 rounded-lg bg-[#0F5C35] text-white font-black text-sm shadow-sm">
+                      {cliente.ordini_totali || 0}
+                    </span>
+                  </div>
 
-                {/* Contatore Ordini */}
-                <div className="md:text-center flex justify-between md:block items-center">
-                  <span className="md:hidden text-gray-500 text-sm">Ordini Totali:</span>
-                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-green-100 text-green-700 font-bold text-lg">
-                    {cliente.ordini_totali}
-                  </span>
                 </div>
-
-              </div>
-            ))}
+              );
+            })}
             
             {clientiFiltrati.length === 0 && (
-              <div className="p-8 text-center text-gray-500">
-                Nessun cliente trovato con questa ricerca.
+              <div className="p-10 text-center">
+                <p className="font-bold text-gray-400 text-lg">Nessun cliente trovato con la ricerca "{ricerca}".</p>
               </div>
             )}
           </div>

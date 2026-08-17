@@ -19,6 +19,8 @@ export default function NuovoOrdine() {
   const [orarioRitiro, setOrarioRitiro] = useState("");
   const [dipendente, setDipendente] = useState("Agnese");
   const [noteOrdine, setNoteOrdine] = useState("");
+  
+  const [inviando, setInviando] = useState(false);
 
   const [nomeAlVolo, setNomeAlVolo] = useState("");
   const [aPesoAlVolo, setAPesoAlVolo] = useState(false);
@@ -93,30 +95,54 @@ export default function NuovoOrdine() {
       alert(`Errore di compilazione! Controlla i campi obbligatori.`);
       return;
     }
-
+  
+    if (inviando) return; 
+    setInviando(true);
+  
     try {
       let clienteId = null;
-
-      // 1. Se c'è il telefono, cerchiamo se il cliente esiste già per aggiornargli il contatore ordini
-      if (telefonoCliente) {
-        const { data: clienteEsistente } = await supabase.from("clienti").select("*").eq("telefono", telefonoCliente).single();
-        if (clienteEsistente) {
-          clienteId = clienteEsistente.id;
-          await supabase.from("clienti").update({ ordini_totali: clienteEsistente.ordini_totali + 1 }).eq("id", clienteId);
+      let telefonoPulito = telefonoCliente ? telefonoCliente.replace(/\s+/g, '') : "";
+  
+      // 1. Cerchiamo il cliente dal telefono
+      if (telefonoPulito !== "") {
+        const { data: esistente } = await supabase
+          .from("clienti")
+          .select("id, ordini_totali")
+          .eq("telefono", telefonoPulito)
+          .maybeSingle();
+  
+        if (esistente) {
+          clienteId = esistente.id;
+          await supabase.from("clienti").update({ ordini_totali: (esistente.ordini_totali || 0) + 1 }).eq("id", clienteId);
         }
       }
-
-      // 2. BUG FIX: Se non abbiamo trovato il cliente (o se non ha inserito il telefono), LO CREIAMO SEMPRE!
+  
+      // 2. Se non esiste, lo creiamo (Omettiamo il campo telefono se è vuoto per evitare bug sul database)
       if (!clienteId) {
-        const { data: nuovoCliente } = await supabase.from("clienti").insert([{ 
-          nome_completo: nomeCliente, 
-          telefono: telefonoCliente || null // Salviamo il telefono solo se c'è, altrimenti null
-        }]).select().single();
+        const payloadNuovoCliente: any = { 
+          nome_completo: nomeCliente.trim(), 
+          ordini_totali: 1 
+        };
         
-        clienteId = nuovoCliente?.id;
-      }
+        if (telefonoPulito !== "") {
+          payloadNuovoCliente.telefono = telefonoPulito;
+        }
 
-      // 3. Creiamo l'ordine agganciando sempre l'ID del cliente
+        const { data: nuovo, error: errC } = await supabase.from("clienti")
+          .insert([payloadNuovoCliente])
+          .select().single();
+        
+        if (nuovo) {
+          clienteId = nuovo.id;
+        } else if (errC) {
+          // MOSTRA L'ERRORE ESATTO DI SUPABASE
+          throw new Error("Errore DB Clienti: " + errC.message);
+        }
+      }
+  
+      if (!clienteId) throw new Error("Impossibile creare o trovare il cliente.");
+  
+      // 3. Creiamo l'ordine
       const { data: nuovoOrdine, error: errOrdine } = await supabase
         .from("ordini")
         .insert([{ 
@@ -129,34 +155,36 @@ export default function NuovoOrdine() {
         }])
         .select().single();
       
-      if (errOrdine) throw errOrdine;
-
+      if (errOrdine) throw new Error("Errore DB Ordini: " + errOrdine.message);
+  
+      // 4. Salviamo i dettagli carrello
       const dettagli = carrello.map((item) => ({
         ordine_id: nuovoOrdine.id,
         prodotto_id: item.prodotto.id,
         quantita: item.quantita,
       }));
       await supabase.from("dettagli_ordine").insert(dettagli);
-
+  
       setDatiStampa({
         carrello: [...carrello],
-        nomeCliente, dataRitiro, fasciaOraria, orarioRitiro, dipendente, noteOrdine
+        nomeCliente: nomeCliente.trim(), dataRitiro, fasciaOraria, orarioRitiro, dipendente, noteOrdine
       });
-
+  
       setTimeout(() => {
         window.print();
-        
         setCarrello([]);
         setShowModal(false);
         setNomeCliente("");
         setTelefonoCliente("");
         setOrarioRitiro("");
         setNoteOrdine("");
+        setInviando(false);
       }, 300);
-
-    } catch (error) {
+  
+    } catch (error: any) {
       console.error(error);
-      alert("Errore nel salvataggio");
+      alert("Errore critico: " + (error.message || "L'ordine non è stato salvato. Riprova."));
+      setInviando(false);
     }
   };
 
@@ -187,7 +215,11 @@ export default function NuovoOrdine() {
         </div>
 
         {categorieOrdinate.map((cat) => {
-          const prodottiInCat = prodottiFiltrati.filter(p => p.categoria === cat);
+          // ORDINAMENTO ALFABETICO LATO CLIENT (MODIFICA INSERITA QUI)
+          const prodottiInCat = prodottiFiltrati
+            .filter(p => p.categoria === cat)
+            .sort((a, b) => a.nome.localeCompare(b.nome));
+
           if (prodottiInCat.length === 0 && cat !== "Vuota / Altro") return null;
 
           return (
@@ -301,7 +333,13 @@ export default function NuovoOrdine() {
 
               <div className="flex gap-4">
                 <button onClick={() => setShowModal(false)} className="w-1/3 bg-gray-100 py-4 rounded-xl font-bold text-gray-500 hover:bg-gray-200 transition">Modifica</button>
-                <button onClick={confermaOrdine} className="w-2/3 bg-[#0F5C35] hover:bg-[#0b4226] text-white py-4 rounded-xl font-bold transition shadow-md">Conferma e Stampa</button>
+                <button 
+                  onClick={confermaOrdine} 
+                  disabled={inviando}
+                  className="w-2/3 bg-[#0F5C35] hover:bg-[#0b4226] disabled:bg-gray-400 text-white py-4 rounded-xl font-bold transition shadow-md"
+                >
+                  {inviando ? "Salvataggio..." : "Conferma e Stampa"}
+                </button>
               </div>
             </div>
           </div>
@@ -325,7 +363,8 @@ export default function NuovoOrdine() {
         
         <table className="w-full mb-4">
           <tbody>
-            {p_carrello.map((item: ElementoCarrello) => (
+            {/* ORDINAMENTO ALFABETICO NELLO SCONTRINO (MODIFICA INSERITA QUI) */}
+            {[...(p_carrello || [])].sort((a, b) => a.prodotto.nome.localeCompare(b.prodotto.nome)).map((item: ElementoCarrello) => (
               <tr key={item.prodotto.id} className="border-b border-gray-200">
                 <td className="pt-2 font-bold w-1/4 align-top">{item.quantita}{item.prodotto.a_peso ? "g" : "x"}</td>
                 <td className="pt-2 w-3/4 align-top">{item.prodotto.nome}</td>
@@ -344,7 +383,7 @@ export default function NuovoOrdine() {
         <div className="text-center mt-6 text-[10px] uppercase tracking-tighter">Grazie e a presto da SenzaGLÙ!</div>
         
         {/* SPAZI IN FONDO INFALLIBILI PER IL TAGLIO */}
-        <br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br />
+        <br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br /><br />
         <div className="text-transparent text-[1px]">.</div>
       </div>
     </>
