@@ -40,7 +40,7 @@ export default function ResocontoGiornaliero() {
   const [editDipendente, setEditDipendente] = useState("");
   const [editNote, setEditNote] = useState("");
 
-  const listaDipendenti = ["Agnese", "Tatiana", "Giusy", "Carmen", "Lillo", "Domenico", "Mariagrazia"];
+  const listaDipendenti = ["Agnese", "Tatiana", "Giusy", "Carmen", "Lillo", "Domenico", "Mariagrazia", "Mattia", "Alessandra", "Web-Cliente"];
 
   useEffect(() => {
     const oggi = new Date().toISOString().split("T")[0];
@@ -275,7 +275,7 @@ export default function ResocontoGiornaliero() {
                 <p className="text-sm text-[#0F5C35]/50 italic">Nessun prodotto per questa categoria.</p>
               ) : (
                 Object.entries(riepilogoMattina)
-                  .sort(([a], [b]) => a.localeCompare(b)) // ORDINAMENTO ALFABETICO
+                  .sort(([a], [b]) => a.localeCompare(b))
                   .map(([n, i]) => (
                   <div key={n} className="flex justify-between bg-white p-2 rounded border text-sm shadow-sm">
                     <span>{n}</span><span className="font-bold text-[#0F5C35]">{i.quantita}{i.a_peso ? "g" : "x"}</span>
@@ -296,7 +296,7 @@ export default function ResocontoGiornaliero() {
                 <p className="text-sm text-[#F17329]/50 italic">Nessun prodotto per questa categoria.</p>
               ) : (
                 Object.entries(riepilogoPomeriggio)
-                  .sort(([a], [b]) => a.localeCompare(b)) // ORDINAMENTO ALFABETICO
+                  .sort(([a], [b]) => a.localeCompare(b))
                   .map(([n, i]) => (
                   <div key={n} className="flex justify-between bg-white p-2 rounded border text-sm shadow-sm">
                     <span>{n}</span><span className="font-bold text-[#F17329]">{i.quantita}{i.a_peso ? "g" : "x"}</span>
@@ -308,58 +308,73 @@ export default function ResocontoGiornaliero() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {ordini.map((o) => (
-            <div key={o.id} className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm relative hover:border-[#FDBE15] transition flex flex-col justify-between pt-10">
-              
-              <div className="absolute top-3 left-4 flex gap-2">
-                <button 
-                  onClick={() => apriWhatsApp(o.clienti?.telefono, "Abbiamo avuto un problema con il suo ordine.")} 
-                  className="bg-red-100 text-red-700 text-[10px] font-bold px-2 py-1 rounded hover:bg-red-200 transition"
-                >
-                  ⚠️ Emergenza
-                </button>
-                <button 
-                  onClick={() => apriWhatsApp(o.clienti?.telefono, "Il suo ordine in sospeso non è ancora stato ritirato, ci contatti per ulteriori informazioni.")} 
-                  className="bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-1 rounded hover:bg-blue-200 transition"
-                >
-                  💬 Promemoria
-                </button>
-              </div>
-
-              <div className={`absolute top-3 right-4 font-bold px-2 py-1 rounded-full text-xs flex items-center gap-1 ${o.fascia_oraria === 'Mattina' ? 'bg-blue-100 text-[#0F5C35]' : 'bg-orange-100 text-[#F17329]'}`}>
-                <span>{new Date(o.data_ritiro).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}</span>
-                <span className="opacity-50">|</span>
-                <span>{o.orario_ritiro}</span>
-              </div>
-              
-              <div>
-                <div className="border-b pb-2 mb-2 mt-2">
-                  <h3 className="font-bold uppercase text-gray-800">{o.clienti?.nome_completo || "Sconosciuto"}</h3>
-                  <p className="text-[10px] text-gray-500 font-bold uppercase mt-1">📝 Gestito da: {o.dipendente}</p>
+          {ordini.map((o) => {
+            const isOnline = o.dipendente === "Web-Cliente";
+            return (
+              <div
+                key={o.id}
+                className={`bg-white p-5 rounded-xl shadow-sm relative transition flex flex-col justify-between pt-10 ${
+                  isOnline
+                    ? "border-2 border-[#FDBE15] ring-2 ring-[#FDBE15]/20"
+                    : "border border-gray-200 hover:border-[#FDBE15]"
+                }`}
+              >
+                <div className="absolute top-3 left-4 flex gap-2">
+                  <button 
+                    onClick={() => apriWhatsApp(o.clienti?.telefono, "Abbiamo avuto un problema con il suo ordine.")} 
+                    className="bg-red-100 text-red-700 text-[10px] font-bold px-2 py-1 rounded hover:bg-red-200 transition"
+                  >
+                    ⚠️ Emergenza
+                  </button>
+                  <button 
+                    onClick={() => apriWhatsApp(o.clienti?.telefono, "Il suo ordine in sospeso non è ancora stato ritirato, ci contatti per ulteriori informazioni.")} 
+                    className="bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-1 rounded hover:bg-blue-200 transition"
+                  >
+                    💬 Promemoria
+                  </button>
                 </div>
-                <ul className="text-sm space-y-1 mb-3">
-                  {/* PRODOTTI DEL SINGOLO CLIENTE ORDINATI ALFABETICAMENTE */}
-                  {[...o.dettagli_ordine].sort((a,b) => (a.prodotti?.nome||"").localeCompare(b.prodotti?.nome||"")).map((d, i) => (
-                    <li key={i} className="flex justify-between">
-                      <span>{d.prodotti?.nome}</span><span className="font-bold">{d.quantita}{d.prodotti?.a_peso ? "g" : "x"}</span>
-                    </li>
-                  ))}
-                </ul>
-                
-                {o.note && (
-                  <div className="bg-yellow-50 p-2 rounded text-xs font-bold text-yellow-800 border border-yellow-200 mb-3 whitespace-pre-wrap">
-                    Nota: {o.note}
-                  </div>
-                )}
-              </div>
 
-              <div className="flex justify-end gap-4 border-t pt-3">
-                <button onClick={() => stampaSingoloOrdine(o)} className="text-gray-600 font-bold text-xs uppercase hover:text-black hover:underline flex items-center gap-1">🖨️ Ristampa</button>
-                <button onClick={() => apriModifica(o)} className="text-[#0F5C35] font-bold text-xs uppercase hover:underline">Modifica</button>
-                <button onClick={() => eliminaOrdine(o.id)} className="text-red-600 font-bold text-xs uppercase hover:underline">Elimina</button>
+                <div className={`absolute top-3 right-4 font-bold px-2 py-1 rounded-full text-xs flex items-center gap-1 ${o.fascia_oraria === 'Mattina' ? 'bg-blue-100 text-[#0F5C35]' : 'bg-orange-100 text-[#F17329]'}`}>
+                  <span>{new Date(o.data_ritiro).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}</span>
+                  <span className="opacity-50">|</span>
+                  <span>{o.orario_ritiro}</span>
+                </div>
+                
+                <div>
+                  <div className="border-b pb-2 mb-2 mt-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <h3 className="font-bold uppercase text-gray-800">{o.clienti?.nome_completo || "Sconosciuto"}</h3>
+                      {isOnline && (
+                        <span className="bg-[#FDBE15] text-[#0F5C35] text-[10px] font-black uppercase px-2.5 py-1 rounded-full shadow-sm tracking-wider">
+                          🌐 ORDINE ONLINE
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[10px] text-gray-500 font-bold uppercase mt-1">📝 Gestito da: {o.dipendente}</p>
+                  </div>
+                  <ul className="text-sm space-y-1 mb-3">
+                    {[...o.dettagli_ordine].sort((a,b) => (a.prodotti?.nome||"").localeCompare(b.prodotti?.nome||"")).map((d, i) => (
+                      <li key={i} className="flex justify-between">
+                        <span>{d.prodotti?.nome}</span><span className="font-bold">{d.quantita}{d.prodotti?.a_peso ? "g" : "x"}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  
+                  {o.note && (
+                    <div className="bg-yellow-50 p-2 rounded text-xs font-bold text-yellow-800 border border-yellow-200 mb-3 whitespace-pre-wrap">
+                      Nota: {o.note}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex justify-end gap-4 border-t pt-3">
+                  <button onClick={() => stampaSingoloOrdine(o)} className="text-gray-600 font-bold text-xs uppercase hover:text-black hover:underline flex items-center gap-1">🖨️ Ristampa</button>
+                  <button onClick={() => apriModifica(o)} className="text-[#0F5C35] font-bold text-xs uppercase hover:underline">Modifica</button>
+                  <button onClick={() => eliminaOrdine(o.id)} className="text-red-600 font-bold text-xs uppercase hover:underline">Elimina</button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -455,7 +470,9 @@ export default function ResocontoGiornaliero() {
         
         {tipoStampa === "Singolo" && ordineDaStampare ? (
           <>
-            <div className="text-center font-bold text-xl mb-4 border-b-2 border-black pb-2">RISTAMPA ORDINE</div>
+            <div className="text-center font-bold text-xl mb-4 border-b-2 border-black pb-2">
+              {ordineDaStampare.dipendente === "Web-Cliente" ? "ORDINE ONLINE" : "RISTAMPA ORDINE"}
+            </div>
             <div className="mb-4">
               <p className="font-bold text-lg uppercase">{ordineDaStampare.clienti?.nome_completo || "Sconosciuto"}</p>
               <p>Ritiro: <span className="font-bold">{new Date(ordineDaStampare.data_ritiro).toLocaleDateString('it-IT')}</span></p>
@@ -465,7 +482,6 @@ export default function ResocontoGiornaliero() {
             <div className="border-b border-black mb-2 border-dashed"></div>
             <table className="w-full mb-4">
               <tbody>
-                {/* PRODOTTI ORDINATI ALFABETICAMENTE SULLA RISTAMPA */}
                 {[...ordineDaStampare.dettagli_ordine].sort((a,b)=>(a.prodotti?.nome||"").localeCompare(b.prodotti?.nome||"")).map((d, i) => (
                   <tr key={i} className="border-b border-gray-200">
                     <td className="pt-2 font-bold w-1/4 align-top">{d.quantita}{d.prodotti?.a_peso ? "g" : "x"}</td>
@@ -505,7 +521,6 @@ export default function ResocontoGiornaliero() {
 
             <table className="w-full">
               <tbody>
-                {/* PRODOTTI ORDINATI ALFABETICAMENTE SULLA STAMPA DEL RIEPILOGO */}
                 {Object.entries(tipoStampa === "Mattina" ? riepilogoMattina : riepilogoPomeriggio)
                   .sort(([a], [b]) => a.localeCompare(b))
                   .map(([n, i]) => (

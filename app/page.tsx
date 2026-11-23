@@ -29,7 +29,7 @@ export default function NuovoOrdine() {
   // LA CASSA FORTE DI STAMPA
   const [datiStampa, setDatiStampa] = useState<any>(null);
 
-  const listaDipendenti = ["Agnese", "Tatiana", "Giusy", "Carmen", "Lillo", "Domenico", "Mariagrazia"];
+  const listaDipendenti = ["Agnese", "Tatiana", "Giusy", "Carmen", "Lillo", "Domenico", "Mariagrazia", "Mattia","Alessandra"];
   const categorieOrdinate = ["Pane", "Pizzeria", "Colazione", "Primi Piatti", "Rosticceria", "Dolci", "Focaccia", "Vuota / Altro"];
 
   useEffect(() => {
