@@ -73,12 +73,22 @@ export default function ResocontoGiornaliero() {
       let ordiniFormattati = data as unknown as Ordine[];
 
       ordiniFormattati.sort((a, b) => {
-        if (a.data_ritiro === b.data_ritiro) {
-          const nomeA = a.clienti?.nome_completo?.toLowerCase().trim() || "zzzz";
-          const nomeB = b.clienti?.nome_completo?.toLowerCase().trim() || "zzzz";
-          return nomeA.localeCompare(nomeB);
+        // 1. Prima mantiene l'ordine per giorno (in caso di range multi-giorno)
+        if (a.data_ritiro !== b.data_ritiro) {
+          return a.data_ritiro.localeCompare(b.data_ritiro);
         }
-        return 0;
+
+        // 2. Precedenza all'orario di ritiro
+        const oraA = a.orario_ritiro || "99:99";
+        const oraB = b.orario_ritiro || "99:99";
+        if (oraA !== oraB) {
+          return oraA.localeCompare(oraB);
+        }
+
+        // 3. A parità di orario, ordine alfabetico per cliente
+        const nomeA = a.clienti?.nome_completo?.toLowerCase().trim() || "zzzz";
+        const nomeB = b.clienti?.nome_completo?.toLowerCase().trim() || "zzzz";
+        return nomeA.localeCompare(nomeB);
       });
 
       setOrdini(ordiniFormattati);
